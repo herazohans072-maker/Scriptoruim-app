@@ -67,6 +67,8 @@ dialog{margin:auto;width:92%;max-width:600px;background:#16131A;color:#E8DEC8;bo
 <div class="fila">
 <button id="bDirector">🎬 Dirigir con Claude</button>
 <button class="sec" id="bDividir">✂ Solo dividir</button>
+<button class="sec" id="bPaquete">📂 Cargar paquete .txt</button>
+<input type="file" id="archPaquete" accept=".txt,.json,text/plain" hidden>
 </div>
 </section>
 </div>
@@ -2133,6 +2135,48 @@ $('bInvertir').onclick = async () => {
 };
 $('bNuevoF').onclick = () => { const n = $('nuevoNombre').value.trim(); if (!n) return estado('Escribe una descripción.'); agregarPieza('fondos', n, n); $('nuevoNombre').value = ''; guardarReparto(); pintarReparto(); pintarLista(); };
 $('bDividir').onclick = () => { const l = partir($('guion').value).map(escenaLocal); if (l.length) { guardarReparto(); pintarReparto(); fijarEscenas(l, true); estado(`${l.length} escenas creadas con lo que nombra el guion.`); } };
+
+/* ---------- cargar un paquete .txt (guion + dirección + prompts + metadatos) ---------- */
+const MARCA_INI = '=== PAQUETE_SCRIPTORIUM_JSON_INICIO ===', MARCA_FIN = '=== PAQUETE_SCRIPTORIUM_JSON_FIN ===';
+async function cargarPaquete(texto) {
+  texto = String(texto).replace(/^\uFEFF/, '');
+  const i = texto.indexOf(MARCA_INI), j = texto.indexOf(MARCA_FIN);
+  if (i < 0 || j < i) {
+    const l = partir(texto).map(escenaLocal);
+    if (!l.length) return estado('El archivo está vacío.');
+    $('guion').value = texto.replace(/\s+/g,' ').trim(); guardarReparto(); pintarReparto(); fijarEscenas(l, true);
+    return estado(`Texto cargado: ${l.length} escenas. Para dirigirlas usa «Dirigir con Claude».`);
+  }
+  let p; try { p = JSON.parse(texto.slice(i + MARCA_INI.length, j).trim()); } catch (e) { return estado('El paquete está dañado: ' + e.message); }
+  if (p.formato !== 'scriptorium-paquete' || !Array.isArray(p.escenas) || !p.escenas.length) return estado('Ese archivo no es un paquete de Scriptorium.');
+  const avisos = [];
+  for (const f of p.fichas || []) if (f && f.id && f.id !== 'alquimista') agregarFicha(f);
+  for (const f of p.fondos || []) if (f && f.id) agregarPieza('fondos', f.nombre, f.prompt, f.id);
+  const idsA = new Set(reparto.personajes.map(x => x.id).concat(['alquimista'])), idsF = new Set(reparto.fondos.map(x => x.id));
+  const lista = p.escenas.map((e, n) => {
+    if (!idsF.has(e.fondo)) { avisos.push(`escena ${n+1}: fondo «${e.fondo}» no existe`); }
+    for (const a of e.actores || []) if (!idsA.has(a.id)) avisos.push(`escena ${n+1}: personaje «${a.id}» no existe`);
+    return {...e, detalle: e.detalle && e.detalle.id && e.detalle.prompt ? {id:String(e.detalle.id), tipo:e.detalle.tipo === 'ilustracion' ? 'ilustracion' : 'objeto', desc:String(e.detalle.desc || e.detalle.prompt).slice(0,40), prompt:String(e.detalle.prompt)} : null};
+  });
+  if (p.formato_video) $('formato').value = p.formato_video === '9:16' ? '9:16' : '16:9';
+  if ($('tema') && p.titulo) $('tema').value = p.titulo;
+  guardarReparto(); pintarReparto();
+  fijarEscenas(lista, false); formato();
+  if (p.datos && typeof p.datos === 'object') {
+    datos = {...datos, ...p.datos}; guardarDatos(); pintarDatos();
+    if (Array.isArray(datos.miniatura) && datos.miniatura[0]) usarVariante(datos.miniatura[0]); else pintarPortadas();
+  }
+  const dets = new Set(lista.filter(e => e.detalle).map(e => e.detalle.id)).size, clips = lista.filter(e => e.clip).length;
+  estado(`Paquete cargado: ${lista.length} escenas, ${dets} imágenes de detalle, ${(p.fondos || []).length} escenarios, ${clips} clips.` + (avisos.length ? ` ⚠ ${avisos.length} avisos (ver consola).` : ''));
+  if (avisos.length) console.warn('Avisos del paquete:', avisos);
+}
+$('bPaquete').onclick = () => $('archPaquete').click();
+$('archPaquete').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  if (escenas.length && !confirm('Esto reemplaza las escenas actuales. ¿Continuar?')) return;
+  estado('Leyendo ' + f.name + '…');
+  try { await cargarPaquete(await f.text()); } catch (e) { estado('Error al cargar: ' + e.message); }
+};
 /* ---------- pestañas ---------- */
 function abrirPestana(k) {
   if (!$('p-'+k)) k = 'guion';
