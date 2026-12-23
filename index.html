@@ -33,7 +33,7 @@ canvas{display:block;width:100%;max-height:70vh;object-fit:contain;background:#0
 .celda img,.celda video{width:100%;height:100%;object-fit:cover}
 .celda b{position:absolute;top:2px;left:2px;background:#8B1E1E;color:#fff;border-radius:10px;padding:0 7px;font-size:.75rem}
 .celda.sel{border-color:#FFD45A;box-shadow:0 0 0 2px #FFD45A}
-#pestanas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:12px}
+#pestanas{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:12px}
 #pestanas button{padding:9px 2px;font-size:.72rem;background:#16131A;color:#A69C8E;border-color:#4a3f22}
 #pestanas button.activa{background:#8B1E1E;color:#f3d77a;border-color:#D4AF37}
 .panel{display:none}
@@ -47,7 +47,7 @@ dialog{margin:auto;width:92%;max-width:600px;background:#16131A;color:#E8DEC8;bo
 <h1>⚜ Scriptorium Arcano v16</h1>
 <div id="estado">Listo. Hay un ejemplo cargado: ve a la pestaña Video y pulsa Reproducir.</div>
 
-<nav id="pestanas"><button type="button" data-p="guion">✍ Guion</button><button type="button" data-p="imagenes">🎭 Escenas</button><button type="button" data-p="mundo">🏰 Reparto</button><button type="button" data-p="audio">🎙 Audio</button><button type="button" data-p="video">🎬 Video</button><button type="button" data-p="publicar">🚀 Publicar</button><button type="button" data-p="historial">📚 Historial</button><button type="button" data-p="ajustes">⚙ Claves</button></nav>
+<nav id="pestanas"><button type="button" data-p="guion">✍ Guion</button><button type="button" data-p="imagenes">🎭 Escenas</button><button type="button" data-p="flow">🤖 Flow</button><button type="button" data-p="mundo">🏰 Reparto</button><button type="button" data-p="audio">🎙 Audio</button><button type="button" data-p="video">🎬 Video</button><button type="button" data-p="publicar">🚀 Publicar</button><button type="button" data-p="historial">📚 Historial</button><button type="button" data-p="ajustes">⚙ Claves</button></nav>
 <div class="panel" id="p-guion">
 <section>
 <h2>1. Guion y director</h2>
@@ -88,6 +88,20 @@ dialog{margin:auto;width:92%;max-width:600px;background:#16131A;color:#E8DEC8;bo
 <div id="escenas"></div>
 </section>
 </div>
+<div class="panel" id="p-flow">
+<section>
+<h2>🤖 Flow automático</h2>
+<p class="nota">Necesita la extensión «Scriptorium · Flow automático» en tu Chrome del PC, con Flow abierto en otra pestaña (proyecto 16:9, 1 imagen por prompt).</p>
+<p class="nota" id="flowEstado">Comprobando la extensión…</p>
+<p class="nota" id="flowCuenta"></p>
+<label>Pausa entre imágenes (segundos, mínimo 15)</label><input type="number" id="flowPausa" value="30" min="15" step="5">
+<div class="fila"><button id="bFlowTodo">▶ Generar todo lo pendiente</button></div>
+<div class="fila"><button class="sec" id="bFlowEsc">Solo escenarios</button><button class="sec" id="bFlowDet">Solo imágenes de detalle</button></div>
+<div class="fila"><button class="sec" id="bFlowParar">■ Detener</button></div>
+<progress id="flowBarra" value="0" max="1" style="width:100%;margin-top:8px"></progress>
+<div id="flowLog" style="font-size:.7rem;max-height:220px;overflow:auto;margin-top:6px"></div>
+</section>
+</div>
 <div class="panel" id="p-mundo">
 <section>
 <h2>Reparto y escenarios</h2>
@@ -95,7 +109,7 @@ dialog{margin:auto;width:92%;max-width:600px;background:#16131A;color:#E8DEC8;bo
 <p class="nota" id="cuantos"></p>
 <div class="fila"><button id="bCopiarTodos">📋 Copiar los prompts pendientes</button></div>
 <label>Sube las pendientes a la vez, en el mismo orden</label>
-<input type="file" id="lote" accept="image/*" multiple>
+<input type="file" id="loteMundo" accept="image/*" multiple>
 <div class="fila"><button class="sec" id="bInvertir">⇅ Invertir lo último subido</button></div>
 <h2 style="margin-top:14px">Personajes, animales y cosas (dibujados por el motor)</h2><div id="personajes"></div>
 <h2>Escenarios</h2><div id="fondos"></div>
@@ -210,7 +224,7 @@ const ARTE_BAZAR='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUEBAQ
 const $ = id => document.getElementById(id);
 const lienzo = $('lienzo'); let ctx = lienzo.getContext('2d');
 
-const CAMPOS = ['srvUrl','srvToken','lote','miniComp','miniExpr','miniObjeto','canal','miniTexto','miniClave','portadaInicio','guion','estilo','kClaude','modelo','kEleven','voz','formato','subs','ritmo','tema','largo','buscar','musica','volMusica','volEfectos','calidad'];
+const CAMPOS = ['flowPausa','srvUrl','srvToken','lote','miniComp','miniExpr','miniObjeto','canal','miniTexto','miniClave','portadaInicio','guion','estilo','kClaude','modelo','kEleven','voz','formato','subs','ritmo','tema','largo','buscar','musica','volMusica','volEfectos','calidad'];
 const A = (o = {}) => ({id:'alquimista', x:0, profundidad:.72, acciones:[{t:0,gesto:'hablar'}], ...o});
 const DEMO = [
  {texto:'Hay secretos que los reyes quisieron enterrar para siempre.', luz:'atardecer', rotulo:'Bagdad, año 830', franjas:true, efectos:['polvo','aves'],
@@ -1898,7 +1912,7 @@ function recortar(img) {
 const detImgs = new Map();
 const biblio = () => { try { return JSON.parse(localStorage.getItem('v16_biblio')) || []; } catch (e) { return []; } };
 const promptDetalle = x => x.tipo === 'objeto'
-  ? `${$('estilo').value}. ${x.prompt}. Un solo objeto completo, centrado, sin recortar, sobre fondo verde puro #00FF00 liso, sin sombra en el suelo, sin texto. Cuadrado 1:1.`
+  ? `${$('estilo').value}. ${x.prompt}. Un solo objeto completo, centrado, sin recortar, sobre fondo verde puro #00FF00 liso, sin sombra en el suelo, sin texto. Compuesto en el centro con amplio margen verde alrededor.`
   : `${$('estilo').value}. ${x.prompt}. Plano de detalle cinematográfico con mucha textura, sin personas en primer plano, sin texto ni marco. ${$('formato').value === '9:16' ? 'Vertical 9:16' : 'Horizontal 16:9'}.`;
 async function cargarDetalle(x, blob) {
   const img = await cargarNodo(blob); if (!img) return false;
@@ -2120,7 +2134,7 @@ $('volMusica').oninput = () => { if (ganMusica) { ganMusica.gain.cancelScheduled
 $('volEfectos').oninput = () => { if (ganEfectos) ganEfectos.gain.value = Number($('volEfectos').value); guardar(); };
 ['tema','largo','buscar','musica'].forEach(k => $(k).addEventListener('change', guardar));
 $('bCopiarTodos').onclick = () => { const l = pendientes(); l.length ? copiarTexto(l.map(([x],i) => `Imagen ${i+1} (${x.nombre}): ${promptPieza(x)}`).join('\n\n')) : estado('No hay escenarios pendientes.'); };
-$('lote').onchange = async ev => {
+$('loteMundo').onchange = async ev => {
   const archivos = [...ev.target.files], lista = pendientes().slice(0, archivos.length);
   if (!lista.length) return estado('No hay imágenes pendientes. Para reemplazar una, usa su propio botón.');
   pendientesSubidos = lista.map(([x,tipo],i) => ({x, tipo, f:archivos[i]}));
@@ -2135,6 +2149,81 @@ $('bInvertir').onclick = async () => {
 };
 $('bNuevoF').onclick = () => { const n = $('nuevoNombre').value.trim(); if (!n) return estado('Escribe una descripción.'); agregarPieza('fondos', n, n); $('nuevoNombre').value = ''; guardarReparto(); pintarReparto(); pintarLista(); };
 $('bDividir').onclick = () => { const l = partir($('guion').value).map(escenaLocal); if (l.length) { guardarReparto(); pintarReparto(); fijarEscenas(l, true); estado(`${l.length} escenas creadas con lo que nombra el guion.`); } };
+
+/* ============ FLOW AUTOMÁTICO (extensión de Chrome en el PC) ============ */
+const extEsperas = new Map(); let extVer = '', flowAbierto = false, jobFlow = null, colaFlow = Promise.resolve(), temporizadorFlow = null;
+window.addEventListener('message', ev => {
+  const d = ev.data; if (ev.source !== window || !d || d.sc !== 'ext') return;
+  if (d.hello) { extVer = d.hello; return; }
+  if (d.id && extEsperas.has(d.id)) { extEsperas.get(d.id)(d.r); extEsperas.delete(d.id); return; }
+  if (d.ev) colaFlow = colaFlow.then(() => alEventoFlow(d.ev)).catch(e => logFlow('Error: ' + e.message));
+});
+const pedirExt = (msg, ms = 4000) => new Promise(ok => {
+  const id = uid(), t = setTimeout(() => { extEsperas.delete(id); ok({ok:false, error:'La extensión no responde.'}); }, ms);
+  extEsperas.set(id, r => { clearTimeout(t); ok(r || {ok:false, error:'sin respuesta'}); });
+  window.postMessage({sc:'req', id, msg}, '*');
+});
+function logFlow(t) { const l = $('flowLog'); l.prepend(el('div', {textContent:new Date().toLocaleTimeString('es-CO', {hour12:false}) + '  ' + t})); while (l.children.length > 80) l.lastChild.remove(); }
+function cuentaFlow() {
+  const e = pendientes().length, d = detPendientes().length;
+  $('flowCuenta').textContent = `Pendientes: ${e} escenarios y ${d} imágenes de detalle.`;
+  $('bFlowTodo').disabled = $('bFlowEsc').disabled = $('bFlowDet').disabled = !!jobFlow;
+}
+async function verFlow() {
+  cuentaFlow();
+  const r = await pedirExt({t:'ping'}, 1500);
+  $('flowEstado').textContent = r.ok ? `✔ Extensión conectada (v${r.ver}). ` + (r.flow ? '✔ Flow abierto.' : '✖ Abre Flow en otra pestaña y recárgala con F5.') : '✖ Extensión no detectada. Instálala en este Chrome y recarga esta página (F5).';
+  flowAbierto = !!(r.ok && r.flow);
+  clearTimeout(temporizadorFlow);
+  if ($('p-flow').classList.contains('activa')) temporizadorFlow = setTimeout(verFlow, 4000);
+}
+function itemsFlow(que) {
+  const it = [];
+  if (que !== 'detalles') for (const [x] of pendientes()) it.push({k:'f:'+x.id, prompt:promptPieza(x), nombre:x.nombre});
+  if (que !== 'escenarios') for (const x of detPendientes()) it.push({k:'d:'+x.id, prompt:promptDetalle(x), nombre:x.desc});
+  return it;
+}
+async function generarEnFlow(que) {
+  if (jobFlow) return;
+  const items = itemsFlow(que); if (!items.length) return estado('No hay imágenes pendientes de ese tipo.');
+  const st = await pedirExt({t:'ping'}, 2000);
+  if (!st.ok) return estado('✖ ' + st.error + ' (¿instalaste la extensión en este Chrome y recargaste con F5?)');
+  if (!st.flow) return estado('✖ No hay una pestaña de Flow abierta: ábrela, entra al proyecto 16:9 y recárgala con F5.');
+  const delay = Math.max(15, Number($('flowPausa').value) || 30); $('flowPausa').value = delay; guardar();
+  const id = uid(), r = await pedirExt({t:'job', job:{id, delay, items:items.map(({k, prompt}) => ({k, prompt}))}}, 10000);
+  if (!r.ok) return estado('✖ ' + r.error);
+  jobFlow = {id, total:items.length, hechas:0, perdidas:0, nombres:new Map(items.map(i => [i.k, i.nombre])), inicio:Date.now()};
+  $('flowBarra').max = items.length; $('flowBarra').value = 0; cuentaFlow();
+  logFlow(`Lote enviado a Flow: ${items.length} imágenes, pausa de ${delay} s. No cierres esta pestaña ni la de Flow.`);
+  estado(`Generando ${items.length} imágenes en Flow…`);
+}
+async function guardarDeFlow(k, data) {
+  const blob = await (await fetch(data)).blob(), [tipo, id] = [k.slice(0, 1), k.slice(2)];
+  if (tipo === 'f') { const x = porId(reparto.fondos, id); if (!x) return false; await subirPieza(x, 'fondos', blob); return !!x.img; }
+  const x = escenas.map(e => e.detalle).find(d => d && d.id === id); if (!x) return false;
+  const ok = await ponerDetalle(x, blob); pintarDetalles(); dibujar(tActual); return ok;
+}
+async function alEventoFlow(e) {
+  const j = jobFlow, nom = (j && j.nombres.get(e.k)) || e.k;
+  if (e.ev === 'prog') { estado(`Flow: ${e.fase === 'envio' ? 'enviando' : 'generando'} ${e.n} de ${e.total} (${nom})`); return; }
+  if (e.ev === 'img') {
+    const ok = await guardarDeFlow(e.k, e.data);
+    if (j) { if (ok) j.hechas++; else j.perdidas++; $('flowBarra').value = j.hechas + j.perdidas; }
+    const rest = j ? j.total - j.hechas - j.perdidas : 0;
+    logFlow((ok ? '✔ ' : '⚠ no pude guardar ') + nom + (j && rest ? ` · faltan ${rest}, unos ${Math.ceil(rest * (Number($('flowPausa').value) + 25) / 60)} min` : ''));
+    cuentaFlow(); return;
+  }
+  if (e.ev === 'miss') { if (j) { j.perdidas++; $('flowBarra').value = j.hechas + j.perdidas; } logFlow(`✖ ${nom}: ${e.motivo}`); return; }
+  if (e.ev === 'err' || e.ev === 'done') {
+    logFlow(e.ev === 'err' ? '✖ ' + e.error : e.detenido ? '■ Detenido.' : `✔ Lote terminado: ${e.hechas} imágenes, ${e.perdidas} sin imagen.`);
+    estado(e.ev === 'err' ? '✖ Flow: ' + e.error : `Flow terminó: ${e.hechas} imágenes. Lo que falte se vuelve a pedir con un clic.`);
+    jobFlow = null; cuentaFlow(); pintarReparto(); pintarLista(); pintarDetalles();
+  }
+}
+$('bFlowTodo').onclick = () => generarEnFlow('todo');
+$('bFlowEsc').onclick = () => generarEnFlow('escenarios');
+$('bFlowDet').onclick = () => generarEnFlow('detalles');
+$('bFlowParar').onclick = async () => { await pedirExt({t:'stop'}); logFlow('Deteniendo…'); };
 
 /* ---------- cargar un paquete .txt (guion + dirección + prompts + metadatos) ---------- */
 const MARCA_INI = '=== PAQUETE_SCRIPTORIUM_JSON_INICIO ===', MARCA_FIN = '=== PAQUETE_SCRIPTORIUM_JSON_FIN ===';
@@ -2189,6 +2278,7 @@ function abrirPestana(k) {
   if (k === 'publicar') { pintarDatos(); pintarPortadas(); }
   if (k === 'historial') pintarHistorial();
   if (k === 'imagenes') pintarDetalles();
+  if (k === 'flow') verFlow();
   if (k === 'video') verTrabajos();
 }
 conEspera('bDatos', crearMetadatos);
