@@ -97,7 +97,7 @@ dialog{margin:auto;width:92%;max-width:600px;background:#16131A;color:#E8DEC8;bo
 <label>Pausa entre imágenes (segundos, mínimo 15)</label><input type="number" id="flowPausa" value="30" min="15" step="5">
 <div class="fila"><button id="bFlowTodo">▶ Generar todo lo pendiente</button></div>
 <div class="fila"><button class="sec" id="bFlowEsc">Solo escenarios</button><button class="sec" id="bFlowDet">Solo imágenes de detalle</button></div>
-<div class="fila"><button class="sec" id="bFlowParar">■ Detener</button><button class="sec" id="bFlowRev">↻ Revisar escenarios borrosos</button></div>
+<div class="fila"><button class="sec" id="bFlowParar">■ Detener</button></div>
 <progress id="flowBarra" value="0" max="1" style="width:100%;margin-top:8px"></progress>
 <div id="flowLog" style="font-size:.7rem;max-height:220px;overflow:auto;margin-top:6px"></div>
 </section>
@@ -2210,7 +2210,7 @@ async function alEventoFlow(e) {
     const ok = await guardarDeFlow(e.k, e.data);
     if (j) { if (ok) j.hechas++; else j.perdidas++; $('flowBarra').value = j.hechas + j.perdidas; }
     const rest = j ? j.total - j.hechas - j.perdidas : 0;
-    logFlow((ok ? '✔ ' : '⚠ no pude guardar ') + nom + (e.w ? ` (${e.w}×${e.h}${e.baja ? ' ⚠ baja resolución' : ''})` : '') + (j && rest ? ` · faltan ${rest}, unos ${Math.ceil(rest * (Number($('flowPausa').value) + 25) / 60)} min` : ''));
+    logFlow((ok ? '✔ ' : '⚠ no pude guardar ') + nom + (j && rest ? ` · faltan ${rest}, unos ${Math.ceil(rest * (Number($('flowPausa').value) + 25) / 60)} min` : ''));
     cuentaFlow(); return;
   }
   if (e.ev === 'miss') { if (j) { j.perdidas++; $('flowBarra').value = j.hechas + j.perdidas; } logFlow(`✖ ${nom}: ${e.motivo}`); return; }
@@ -2223,17 +2223,6 @@ async function alEventoFlow(e) {
 $('bFlowTodo').onclick = () => generarEnFlow('todo');
 $('bFlowEsc').onclick = () => generarEnFlow('escenarios');
 $('bFlowDet').onclick = () => generarEnFlow('detalles');
-$('bFlowRev').onclick = () => {
-  let n = 0;
-  for (const x of reparto.fondos) {
-    if (!x.img || x.fijo) continue;
-    const w = x.img.naturalWidth || x.img.width || 0;
-    if (w && w < 640) { x.img = null; x.url = ''; guardarArchivo('pieza:fondos:' + x.id, null); n++; }
-  }
-  guardarReparto(); pintarReparto(); pintarLista(); cuentaFlow();
-  logFlow(n ? `↻ ${n} escenarios borrosos (menos de 640 px de ancho) quedaron pendientes: vuelve a generarlos.` : 'Ningún escenario guardado es pequeño.');
-  estado(n ? `${n} escenarios borrosos marcados como pendientes.` : 'Ningún escenario guardado es pequeño.');
-};
 $('bFlowParar').onclick = async () => { await pedirExt({t:'stop'}); logFlow('Deteniendo…'); };
 
 /* ---------- cargar un paquete .txt (guion + dirección + prompts + metadatos) ---------- */
