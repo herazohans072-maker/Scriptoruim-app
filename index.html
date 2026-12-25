@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icono-192.png">
 <link rel="apple-touch-icon" href="icono-192.png">
-<title>Scriptorium Arcano v16</title>
+<title>Scriptorium Arcano v20</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#0D0B0E;color:#E8DEC8;font-family:system-ui,sans-serif;line-height:1.45;padding:12px;max-width:760px;margin:auto}
@@ -44,7 +44,7 @@ dialog{margin:auto;width:92%;max-width:600px;background:#16131A;color:#E8DEC8;bo
 </style>
 </head>
 <body>
-<h1>⚜ Scriptorium Arcano v16</h1>
+<h1>⚜ Scriptorium Arcano v20</h1>
 <div id="estado">Listo. Hay un ejemplo cargado: ve a la pestaña Video y pulsa Reproducir.</div>
 
 <nav id="pestanas"><button type="button" data-p="guion">✍ Guion</button><button type="button" data-p="imagenes">🎭 Escenas</button><button type="button" data-p="flow">🤖 Flow</button><button type="button" data-p="mundo">🏰 Reparto</button><button type="button" data-p="audio">🎙 Audio</button><button type="button" data-p="video">🎬 Video</button><button type="button" data-p="publicar">🚀 Publicar</button><button type="button" data-p="historial">📚 Historial</button><button type="button" data-p="ajustes">⚙ Claves</button></nav>
@@ -97,7 +97,7 @@ dialog{margin:auto;width:92%;max-width:600px;background:#16131A;color:#E8DEC8;bo
 <label>Pausa entre imágenes (segundos, mínimo 15)</label><input type="number" id="flowPausa" value="30" min="15" step="5">
 <div class="fila"><button id="bFlowTodo">▶ Generar todo lo pendiente</button></div>
 <div class="fila"><button class="sec" id="bFlowEsc">Solo escenarios</button><button class="sec" id="bFlowDet">Solo imágenes de detalle</button></div>
-<div class="fila"><button class="sec" id="bFlowParar">■ Detener</button></div>
+<div class="fila"><button class="sec" id="bFlowParar">■ Detener</button><button class="sec" id="bFlowRev">↻ Revisar escenarios borrosos</button></div>
 <progress id="flowBarra" value="0" max="1" style="width:100%;margin-top:8px"></progress>
 <div id="flowLog" style="font-size:.7rem;max-height:220px;overflow:auto;margin-top:6px"></div>
 </section>
@@ -2210,7 +2210,7 @@ async function alEventoFlow(e) {
     const ok = await guardarDeFlow(e.k, e.data);
     if (j) { if (ok) j.hechas++; else j.perdidas++; $('flowBarra').value = j.hechas + j.perdidas; }
     const rest = j ? j.total - j.hechas - j.perdidas : 0;
-    logFlow((ok ? '✔ ' : '⚠ no pude guardar ') + nom + (j && rest ? ` · faltan ${rest}, unos ${Math.ceil(rest * (Number($('flowPausa').value) + 25) / 60)} min` : ''));
+    logFlow((ok ? '✔ ' : '⚠ no pude guardar ') + nom + (e.w ? ` (${e.w}×${e.h}${e.n != null ? ' · nitidez ' + e.n : ''}${e.baja ? ' ⚠ baja resolución' : ''}${e.borrosa ? ' ⚠ se ve BORROSA: pulsa ↻ Revisar' : ''})` : '') + (j && rest ? ` · faltan ${rest}, unos ${Math.ceil(rest * (Number($('flowPausa').value) + 25) / 60)} min` : ''));
     cuentaFlow(); return;
   }
   if (e.ev === 'miss') { if (j) { j.perdidas++; $('flowBarra').value = j.hechas + j.perdidas; } logFlow(`✖ ${nom}: ${e.motivo}`); return; }
@@ -2223,6 +2223,30 @@ async function alEventoFlow(e) {
 $('bFlowTodo').onclick = () => generarEnFlow('todo');
 $('bFlowEsc').onclick = () => generarEnFlow('escenarios');
 $('bFlowDet').onclick = () => generarEnFlow('detalles');
+/* nitidez = gradiente medio a 256 px de ancho: las imágenes borrosas dan 0.4–1.4; las nítidas, más de 2 */
+function nitidezImg(img) {
+  try {
+    const W = 256, w = img.naturalWidth || img.width, h = img.naturalHeight || img.height; if (!w || !h) return 99;
+    const H = Math.max(8, Math.round(h * W / w)), c = document.createElement('canvas'); c.width = W; c.height = H;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0, W, H);
+    const d = x.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) g[i] = .3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2];
+    let t = 0, k = 0;
+    for (let y = 0; y < H - 1; y++) for (let xx = 0; xx < W - 1; xx++) { const p = y * W + xx; t += (Math.abs(g[p + 1] - g[p]) + Math.abs(g[p + W] - g[p])) / 2; k++; }
+    return t / k;
+  } catch (e) { return 99; }
+}
+$('bFlowRev').onclick = () => {
+  let n = 0;
+  for (const x of reparto.fondos) {
+    if (!x.img || x.fijo) continue;
+    const w = x.img.naturalWidth || x.img.width || 0;
+    if ((w && w < 640) || nitidezImg(x.img) < 2.0) { x.img = null; x.url = ''; guardarArchivo('pieza:fondos:' + x.id, null); n++; }
+  }
+  guardarReparto(); pintarReparto(); pintarLista(); cuentaFlow();
+  logFlow(n ? `↻ ${n} escenarios borrosos o pequeños quedaron pendientes: vuelve a generarlos.` : 'Ningún escenario guardado se ve borroso.');
+  estado(n ? `${n} escenarios borrosos marcados como pendientes.` : 'Ningún escenario guardado se ve borroso.');
+};
 $('bFlowParar').onclick = async () => { await pedirExt({t:'stop'}); logFlow('Deteniendo…'); };
 
 /* ---------- cargar un paquete .txt (guion + dirección + prompts + metadatos) ---------- */
